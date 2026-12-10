@@ -3,6 +3,16 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const prisma = require('./lib/prisma');
+const errorHandler = require('./middleware/errorHandler');
+const authRoutes = require('./routes/auth');
+const userRoutes = require('./routes/users');
+const openingRoutes = require('./routes/openings');
+const applicationRoutes = require('./routes/applications');
+
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is not set; refusing to start.');
+  process.exit(1);
+}
 
 const app = express();
 
@@ -20,9 +30,16 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/openings', openingRoutes);
+app.use('/api/applications', applicationRoutes);
+
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
+
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5001;
 

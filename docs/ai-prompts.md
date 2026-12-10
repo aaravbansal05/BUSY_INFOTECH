@@ -20,9 +20,28 @@ If you did not use AI at all, say so here, and describe your process instead.
 > 4. Create `/server/src/index.js` with Express running on `process.env.PORT || 5001` and a `GET /api/health` route that verifies the Prisma DB connection.
 > 5. Create `/server/prisma/seed.js` (idempotent) that seeds 2 recruiters, 3 interviewers, 4 job openings (3 open, 1 archived), and 25 applications across the last 12 weeks including stalled candidates (>10 days in stage) and rejected candidates with valid `previousStage` values.
 
-### What you got
+### What i got
 - Express server skeleton, Prisma v6 schema (`schema.prisma`), initial migration (`init`), `/api/health` endpoint, and an idempotent seed script (`seed.js`) with 25 candidates, 94 timeline events, 20 panel assignments, a reinstated candidate example, and a re-triggered alert dismissal example.
 
-### What you corrected
+### What i corrected
 - **Supabase Transaction Pooler (`pgbouncer=true`):** When running the seed script twice to verify idempotency, Prisma threw a prepared-statement error on Supabase's port `6543` transaction pooler because `DATABASE_URL` was missing `?pgbouncer=true`. I updated `DATABASE_URL` in `/server/.env` to include `?pgbouncer=true` and removed the placeholder brackets around the password.
 - **Additional Indexes:** Reviewed the generated `schema.prisma` and kept two extra indexes Claude suggested—on `ApplicationInterviewer(interviewerId)` (for fast interviewer dashboard lookups) and `TimelineEvent(applicationId, createdAt)` (for chronological audit queries)—so core queries avoid full-table scans.
+
+
+## 2. Backend Authentication, RBAC, Job Openings & Applications API
+
+### Prompt
+> Now complete Step 2: build the backend authentication, Role-Based Access Control (RBAC), Job Openings API, and Applications + Interview Panel APIs inside `/server` (covering Goals 1, 2, 3, 5, and 6 from README.md). Do NOT build the pipeline stage transitions, bulk actions, dashboard, or frontend yet.
+>
+> Requirements to enforce strictly on the server:
+> 1. Authentication (`/api/auth`): `POST /api/auth/login` with bcryptjs + JWT, `GET /api/auth/me`, `requireAuth` middleware, and `requireRole('RECRUITER')` guard.
+> 2. Job Openings (`/api/openings`): Recruiter-only CRUD plus `PATCH /api/openings/:id/archive` and `PATCH /api/openings/:id/restore` without deleting applications, plus `?includeArchived=true`.
+> 3. Applications & Panel (`/api/applications`, `/api/users/interviewers`): Server-side RBAC filtering so interviewers only see assigned applications (`403` on unassigned `GET /:id`), server-side search/filter/sort/pagination (`{ data, total, page, totalPages }`), transactional `POST /api/applications` with initial `CREATED` timeline event, `PATCH` blocking stage changes, and strict `INTERVIEWER` role validation when assigning panel members.
+> 4. Run an automated verification script against the server and database to verify all rules.
+
+### What i got
+- Modular backend structure (`middleware/auth.js`, `lib/validate.js`, `lib/http.js`, `routes/auth.js`, `routes/openings.js`, `routes/applications.js`) plus a 101-check integration test suite (`verify-api.js`) covering RBAC, pagination, and panel validation.
+
+### What i corrected
+- **Stage Sort Order & Pagination Tie-Breaker:** Standard alphabetical sorting on `currentStage` would put `Hired` before `Interview` and `Screening`. I verified that sorting maps stages to their actual pipeline progression order (`Applied` -> `Screening` -> `Interview` -> `Offer` -> `Hired` -> `Rejected`) with a secondary sort on `id` so rows never repeat or vanish across paginated requests.
+- **Archived Applications Visibility:** Confirmed that `GET /api/applications` excludes applications belonging to archived job openings by default unless `?includeArchived=true` or a specific `jobOpeningId` filter is passed, keeping default views clean per Goal 2.
