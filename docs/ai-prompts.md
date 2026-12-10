@@ -45,3 +45,24 @@ If you did not use AI at all, say so here, and describe your process instead.
 ### What i corrected
 - **Stage Sort Order & Pagination Tie-Breaker:** Standard alphabetical sorting on `currentStage` would put `Hired` before `Interview` and `Screening`. I verified that sorting maps stages to their actual pipeline progression order (`Applied` -> `Screening` -> `Interview` -> `Offer` -> `Hired` -> `Rejected`) with a secondary sort on `id` so rows never repeat or vanish across paginated requests.
 - **Archived Applications Visibility:** Confirmed that `GET /api/applications` excludes applications belonging to archived job openings by default unless `?includeArchived=true` or a specific `jobOpeningId` filter is passed, keeping default views clean per Goal 2.
+
+
+## 3. Pipeline State Machine, Bulk Actions, CSV Export, Dashboard & Stalled Alerts
+
+### Prompt
+> Now complete Step 3: build the remaining backend business logic inside `/server` covering Goals 4, 7, 8, 9, and 10 from README.md, using clean separation of concerns (extract dedicated service modules under `/server/src/services/` so routes stay thin and readable) and strict ACID transactions. Do NOT build the frontend yet.
+>
+> Implement:
+> 1. Pipeline State Machine (`pipelineService.js`): strict one-step linear progression (`APPLIED -> SCREENING -> INTERVIEW -> OFFER -> HIRED`), `400` with clear explanation on illegal skips, `reject` from any active stage saving `previousStage`, and `reinstate` restoring exact `previousStage`.
+> 2. Immutable Feedback (`feedbackService.js`): `POST /api/applications/:id/feedback` appending `FEEDBACK` events to `TimelineEvent` with zero `PUT`/`PATCH`/`DELETE` endpoints anywhere.
+> 3. Bulk Actions & CSV Export (`bulkService.js`, `exportService.js`): per-candidate partial-success reporting (`{ succeeded, failed }`) and properly escaped CSV export of active applications in open openings.
+> 4. Dashboard Aggregations (`dashboardService.js`): headline metrics, breakdowns by opening and stage, and 12-week continuous application trend.
+> 5. Stalled Alerts (`alertService.js`): >10 days in active stage, nav badge count, dismissible per stage, and automatic re-trigger on advancing and stalling in a new stage.
+> 6. Extend `verify-api.js` to verify every rule end-to-end against Supabase.
+
+### What you got
+- Modular service layer (`pipelineService`, `bulkService`, `feedbackService`, `exportService`, `dashboardService`, `alertService`, `accessService`), optimistic concurrency protection (`409 Conflict` on simultaneous stage updates), RFC 4180 + formula-injection-safe CSV export, and 238 passing integration checks.
+
+### What you corrected
+- **Reinstated Candidate Alert Dismissal Bug:** Checking only `(applicationId, dismissedStage)` would permanently silence a candidate if their alert was dismissed in `Interview`, they were later rejected, and then reinstated back into `Interview` where they stalled again. Changed dismissal matching to require `dismissedAt >= application.stageEnteredAt` so every fresh entry into a stage can trigger a new alert if it stalls.
+- **CSV Formula Injection & UTF-8 BOM:** Added `'` prefixing for cell values starting with `=`, `+`, `-`, or `@` (preventing spreadsheet formula injection from candidate names/notes) and a UTF-8 BOM so Excel renders Indian names cleanly.
