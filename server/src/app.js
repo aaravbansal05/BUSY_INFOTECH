@@ -15,7 +15,8 @@ const alertRoutes = require('./routes/alerts');
 
 const app = express();
 
-app.use(cors());
+// Expose Content-Disposition so the browser client can read the CSV filename.
+app.use(cors({ exposedHeaders: ['Content-Disposition'] }));
 app.use(express.json());
 
 // Health check: confirms the process is up and the database is reachable.

@@ -298,6 +298,13 @@ async function main() {
   expectStatus('page=abc', await api('GET', '/applications?page=abc', { token: rec.token }), 400);
   check('limit is capped at 100', (await api('GET', '/applications?limit=5000', { token: rec.token })).body.limit === 100);
 
+  const recSources = await api('GET', '/applications/meta/sources', { token: rec.token });
+  const dbSources = (await prisma.application.findMany({ distinct: ['source'], select: { source: true } })).map((r) => r.source).sort();
+  check('sources lists every distinct source', JSON.stringify(recSources.body.data) === JSON.stringify(dbSources), recSources.body);
+  const intSources = await api('GET', '/applications/meta/sources', { token: int1.token });
+  const int1Sources = (await prisma.application.findMany({ where: { interviewers: { some: { interviewerId: int1.user.id } } }, distinct: ['source'], select: { source: true } })).map((r) => r.source).sort();
+  check('interviewer sources scoped to assigned apps', JSON.stringify(intSources.body.data) === JSON.stringify(int1Sources));
+
   // -------------------------------------------------------------------------
   console.log('Application detail + timeline');
   // -------------------------------------------------------------------------

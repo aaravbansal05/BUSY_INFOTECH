@@ -25,6 +25,13 @@ router.get(
   })
 );
 
+router.get(
+  '/meta/sources',
+  asyncHandler(async (req, res) => {
+    res.json({ data: await applications.listSources(req.user) });
+  })
+);
+
 router.post(
   '/',
   recruiterOnly,

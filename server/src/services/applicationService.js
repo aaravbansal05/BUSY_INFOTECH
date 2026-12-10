@@ -69,6 +69,17 @@ async function listApplications(query, user) {
   return { data: rows.map(shapeApplication), total, page, limit, totalPages: Math.ceil(total / limit) };
 }
 
+/** Distinct candidate sources the user can see, for the list's Source filter. */
+async function listSources(user) {
+  const rows = await prisma.application.findMany({
+    where: visibilityFilter(user),
+    distinct: ['source'],
+    select: { source: true },
+    orderBy: { source: 'asc' },
+  });
+  return rows.map((r) => r.source);
+}
+
 /** Creates the application and its CREATED timeline event atomically. */
 async function createApplication(body, actorId) {
   const jobOpeningId = requireUuid(body.jobOpeningId, 'jobOpeningId');
@@ -164,6 +175,7 @@ async function unassignInterviewer(applicationId, interviewerId) {
 
 module.exports = {
   listApplications,
+  listSources,
   createApplication,
   updateApplication,
   assignInterviewers,
