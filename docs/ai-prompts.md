@@ -60,10 +60,10 @@ If you did not use AI at all, say so here, and describe your process instead.
 > 5. Stalled Alerts (`alertService.js`): >10 days in active stage, nav badge count, dismissible per stage, and automatic re-trigger on advancing and stalling in a new stage.
 > 6. Extend `verify-api.js` to verify every rule end-to-end against Supabase.
 
-### What you got
+### What i got
 - Modular service layer (`pipelineService`, `bulkService`, `feedbackService`, `exportService`, `dashboardService`, `alertService`, `accessService`), optimistic concurrency protection (`409 Conflict` on simultaneous stage updates), RFC 4180 + formula-injection-safe CSV export, and 238 passing integration checks.
 
-### What you corrected
+### What i corrected
 - **Reinstated Candidate Alert Dismissal Bug:** Checking only `(applicationId, dismissedStage)` would permanently silence a candidate if their alert was dismissed in `Interview`, they were later rejected, and then reinstated back into `Interview` where they stalled again. Changed dismissal matching to require `dismissedAt >= application.stageEnteredAt` so every fresh entry into a stage can trigger a new alert if it stalls.
 - **CSV Formula Injection & UTF-8 BOM:** Added `'` prefixing for cell values starting with `=`, `+`, `-`, or `@` (preventing spreadsheet formula injection from candidate names/notes) and a UTF-8 BOM so Excel renders Indian names cleanly.
 
@@ -78,10 +78,10 @@ If you did not use AI at all, say so here, and describe your process instead.
 > - Build Login (with one-click demo login buttons), Global Navigation with live stalled-alert count badge, Dashboard (4 KPIs, breakdowns by stage & opening, 12-week bar chart), Master Candidates List (server-side debounced search, filters, sort, pagination, bulk actions with per-candidate success/failure modal, CSV export), Candidate Detail & Immutable Timeline (advance, illegal move test, reject, reinstate to exact previous stage, interview panel assignment, append-only feedback), Job Openings (create, edit, close/reopen, archive/restore, show archived toggle), and Stalled Alerts page.
 > - Verify `npm run build` compiles with zero errors and test every flow in the browser against the running backend.
 
-### What you got
+### What i got
 - Complete modular React + Vite + Tailwind CSS frontend under `/client` (`src/api/`, `src/context/`, `src/components/`, `src/pages/`) plus a `GET /api/applications/meta/sources` helper endpoint for dynamic source filtering, passing `npm run build` with zero errors and 240/240 backend checks.
 
-### What you corrected
+### What i corrected
 - **CORS `Content-Disposition` Header for CSV Download:** During live browser testing, the CSV export downloaded fine, but JavaScript could not read the server's `pipeline-snapshot.csv` filename across origins because `Content-Disposition` wasn't exposed in CORS headers. Updated Express CORS config in `/server/src/app.js` with `exposedHeaders: ['Content-Disposition']`.
 - **Modal Input Focus Stealing:** The reusable `Modal` component initially ran its auto-focus effect whenever the `onClose` prop reference changed on parent re-renders, jumping focus back to the first input on every keystroke. Fixed the effect dependencies so focus is only set once when the modal opens.
 - **Tailwind Class Override & Mobile Table Layout:** Fixed base `w-full` overriding `w-auto` on filter dropdowns in `Field.jsx`, and adjusted `ApplicationsTable.jsx` on small viewports so the candidate's stage badge stays visible without horizontal scrolling.

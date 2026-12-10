@@ -1,8 +1,24 @@
 # Plan
 
-Answer each of these, in your own words.
+### How did you break the work into sessions?
+I broke the project into five sequential, self-contained sessions, verifying each layer with automated checks before moving to the next:
+1. **Session 1 — Database Schema, Server Skeleton & Seed Data:** Set up the Express server skeleton, Supabase PostgreSQL connection (`DATABASE_URL` with `pgbouncer=true` + `DIRECT_URL`), Prisma v6 schema (`User`, `JobOpening`, `Application`, `ApplicationInterviewer`, `TimelineEvent`, `AlertDismissal`), `/api/health`, and an idempotent seed script (5 users, 4 openings, 25 candidates across 12 weeks).
+2. **Session 2 — Authentication, RBAC & Core CRUD APIs (Goals 1, 2, 3, 5, 6):** Implemented JWT login, `requireAuth`, `requireRole('RECRUITER')`, row-level interviewer filtering, Job Openings CRUD + archive/restore, Applications server-side search/filter/sort/pagination, and Interview Panel assignment validation, backed by 101 automated integration tests (`npm run verify`).
+3. **Session 3 — Domain Services: Pipeline State Machine, Bulk Actions, CSV Export, Dashboard & Alerts (Goals 4, 7, 8, 9, 10):** Extracted thin routes into dedicated services (`pipelineService`, `bulkService`, `feedbackService`, `exportService`, `dashboardService`, `alertService`), enforced one-step stage progression, `previousStage` reinstatement, optimistic concurrency (`409`), append-only timeline events, partial-success bulk actions, formula-safe CSV export, 12-week dashboard analytics, and >10-day stalled alerts—expanding `npm run verify` to 240 passing assertions.
+4. **Session 4 — React + Tailwind Frontend & Live Browser Testing:** Built the modular frontend (`/client/src/api`, `context`, `components`, `pages`) with one-click demo logins, dashboard charts, debounced search/filters, bulk result modals, candidate detail + read-only timeline, openings management, and stalled alerts, then tested every recruiter and interviewer flow in the browser.
+5. **Session 5 — Production Deployment & Final Documentation:** Deployed the backend to Render and frontend to Vercel, reset the Supabase database to its clean seeded state, and completed the `docs/` files and `SUBMISSION.md`.
 
-- How did you break the work into sessions?
-- What order did you build in, and why that order?
-- What did you estimate versus what it actually took?
-- What did you cut when you ran short?
+### What order did you build in, and why that order?
+I built strictly **bottom-up: Database Schema & Seed $\rightarrow$ Core RBAC & CRUD APIs $\rightarrow$ State-Machine & Aggregation Services $\rightarrow$ Frontend UI $\rightarrow$ Cloud Deployment**.
+- Starting with the Prisma schema and realistic 12-week seed data meant every API endpoint was tested against real relational edge cases (stalled candidates, rejected candidates with `previousStage`, archived openings, and multi-interviewer panels) from day one.
+- Building and verifying all backend invariants (240 assertions in `verify-api.js`) before writing any React components ensured that RBAC and stage-transition rules were genuinely enforced by the server rather than accidentally relying on hidden frontend buttons.
+
+### What did you estimate versus what it actually took?
+- **Database & Seed (Estimated: 30 min | Actual: ~45 min):** Took slightly longer because Supabase's port `6543` transaction pooler required adding `?pgbouncer=true` to `DATABASE_URL` to avoid prepared-statement errors during repeated seed runs.
+- **Backend APIs & Automated Verification Suite (Estimated: 1.5 hrs | Actual: ~2 hrs):** Writing 240 integration assertions and running mutation checks against the remote Supabase instance (~230 ms per DB round trip) added ~30 minutes, but caught subtle edge cases like simultaneous stage-advance race conditions and reinstated-candidate alert dismissals.
+- **Frontend & End-to-End Browser QA (Estimated: 1.5 hrs | Actual: ~1.5 hrs):** Building the React views went smoothly because the API contracts were already locked and verified; browser testing surfaced 5 small UI/CORS issues (such as exposing `Content-Disposition` for CSV filenames and fixing modal focus stability) that were fixed immediately.
+- **Deployment & Documentation (Estimated: 45 min | Actual: ~45 min):** Render, Vercel (`vercel.json` SPA rewrites), and final documentation deployed cleanly on the first attempt.
+
+### What did you cut when you ran short?
+- **Public Self-Registration & User Admin Screen:** Cut in favor of pre-seeded recruiter and interviewer accounts (`SUBMISSION.md`) and one-click demo login buttons so evaluation can start immediately without registration risk.
+- **Resume File Uploads & Email Webhooks:** Cut binary resume storage and external email notifications to keep zero external third-party dependencies beyond Supabase PostgreSQL, Render, and Vercel while delivering 100% of Goals 1–10.
